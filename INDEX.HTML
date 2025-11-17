@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stoic Adventure Ultimate</title>
+<style>
+body { margin:0; padding:0; font-family:sans-serif; background:#0c0c0c; color:white; overflow-x:hidden; }
+h1 { text-align:center; margin:10px 0; font-size:1.9em; text-shadow:0 0 15px #000; }
+#map { width:100%; max-width:960px; height:70vh; background: url('https://i.ibb.co/1Lv1tFt/stone-map-bg.jpg') no-repeat center/cover; margin:0 auto; position:relative; border-radius:10px; overflow:hidden; border:2px solid #444; }
+.point { width:50px; height:50px; background:linear-gradient(145deg,#aa6f39,#8b5e2b); border-radius:50%; position:absolute; display:flex; align-items:center; justify-content:center; font-weight:bold; cursor:pointer; box-shadow:0 0 12px #000; animation: pulse 2s infinite; z-index:2; }
+.point:hover { transform: scale(1.4); box-shadow:0 0 30px #fff; }
+@keyframes pulse { 0% { box-shadow:0 0 12px #000; } 50% { box-shadow:0 0 30px #fff; } 100% { box-shadow:0 0 12px #000; } }
+#paths { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:1; }
+#player { width:40px; height:40px; background:#4caf50; border-radius:50%; position:absolute; transition:all 1s ease-in-out; z-index:3; box-shadow:0 0 20px #4caf50; }
+#info { width:90%; max-width:960px; margin:10px auto; background:#222; padding:15px; border-radius:10px; border:2px solid #555; min-height:160px; line-height:1.4em; }
+#reward { width:90%; max-width:960px; margin:5px auto; text-align:center; font-weight:bold; color:#4caf50; font-size:1.3em; }
+button { padding:8px 12px; margin-top:10px; cursor:pointer; border-radius:5px; border:none; background:#333; color:white; font-weight:bold; }
+button:active { background:#111; }
+/* Particle animation */
+.particle { width:4px; height:4px; background:#fff; border-radius:50%; position:absolute; animation: float 6s infinite; opacity:0.7; }
+@keyframes float { 0% { transform: translateY(0px) translateX(0px); opacity:0.7; } 50% { transform: translateY(-25px) translateX(12px); opacity:0.5; } 100% { transform: translateY(0px) translateX(0px); opacity:0.7; } }
+#audioToggle { position:fixed; top:10px; right:10px; padding:8px 12px; background:#444; border-radius:5px; cursor:pointer; z-index:5; }
+#audioToggle.active { background:#4caf50; color:#000; }
+</style>
+</head>
+<body>
+
+<h1>Stoic Adventure Ultimate</h1>
+<div id="map">
+  <svg id="paths"></svg>
+  <div id="player"></div>
+</div>
+<div id="info">Tap a Stoic marker to start a trial.</div>
+<div id="reward"></div>
+<div id="audioToggle">🔊 Audio Off</div>
+
+<audio id="ambientAudio" loop>
+  <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+// Ambient Audio Toggle
+const audio=document.getElementById('ambientAudio');
+const audioToggle=document.getElementById('audioToggle');
+audioToggle.addEventListener('click',()=>{
+  if(audio.paused){ audio.play(); audioToggle.classList.add('active'); audioToggle.textContent='🔊 Audio On'; }
+  else { audio.pause(); audioToggle.classList.remove('active'); audioToggle.textContent='🔊 Audio Off'; }
+});
+
+// Particles
+for(let i=0;i<40;i++){
+  const p=document.createElement('div'); p.className='particle';
+  p.style.left=Math.random()*100+'%'; p.style.top=Math.random()*100+'%';
+  p.style.animationDuration=(3+Math.random()*4)+'s';
+  document.getElementById('map').appendChild(p);
+}
+
+// Missions
+const missions=[
+{x:'10%',y:'15%',name:'Trial 1 - Patience',type:'click',quote:'“He who angers you conquers you.” – Epictetus'},
+{x:'25%',y:'25%',name:'Trial 2 - Wisdom',type:'guess',quote:'“Wealth consists not in having great possessions, but in having few wants.” – Epictetus'},
+{x:'40%',y:'20%',name:'Trial 3 - Courage',type:'click',quote:'“It’s not what happens to you, but how you react to it that matters.” – Epictetus'},
+{x:'55%',y:'35%',name:'Trial 4 - Discipline',type:'memory',quote:'“No man is free who is not master of himself.” – Epictetus'},
+{x:'70%',y:'30%',name:'Trial 5 - Focus',type:'click',quote:'“We suffer more in imagination than in reality.” – Seneca'},
+{x:'80%',y:'50%',name:'Trial 6 - Temperance',type:'guess',quote:'“He is a wise man who does not grieve for the things which he has not.” – Epictetus'},
+{x:'65%',y:'65%',name:'Trial 7 - Courage II',type:'click',quote:'“It is not death that a man should fear, but he should fear never beginning to live.” – Marcus Aurelius'},
+{x:'45%',y:'75%',name:'Trial 8 - Reflection',type:'memory',quote:'“The soul becomes dyed with the color of its thoughts.” – Marcus Aurelius'},
+{x:'25%',y:'60%',name:'Trial 9 - Endurance',type:'click',quote:'“Difficulties strengthen the mind, as labor does the body.” – Seneca'},
+{x:'10%',y:'50%',name:'Trial 10 - Wisdom II',type:'guess',quote:'“Man is not worried by real problems so much as by his imagined anxieties about real problems.” – Epictetus'}
+];
+
+const map=document.getElementById('map');
+const info=document.getElementById('info');
+const reward=document.getElementById('reward');
+const svgPaths=document.getElementById('paths');
+const player=document.getElementById('player');
+let completedMissions=JSON.parse(localStorage.getItem('completedStoicMissions'))||[];
+
+// Paths
+for(let i=0;i<missions.length-1;i++){
+  const p1=missions[i], p2=missions[i+1];
+  const line=document.createElementNS("http://www.w3.org/2000/svg",'line');
+  line.setAttribute('x1',p1.x); line.setAttribute('y1',p1.y);
+  line.setAttribute('x2',p2.x); line.setAttribute('y2',p2.y);
+  line.setAttribute('stroke','#fff'); line.setAttribute('stroke-width','2'); line.setAttribute('stroke-dasharray','6,6');
+  svgPaths.appendChild(line);
+}
+
+// Points
+missions.forEach((m,i)=>{
+  const point=document.createElement('div'); point.className='point';
+  point.style.left=m.x; point.style.top=m.y; point.textContent=i+1;
+  if(completedMissions.includes(i)) point.style.background='#555';
+  map.appendChild(point);
+  point.addEventListener('click',()=>showInfo(i,point));
+  point.addEventListener('touchstart',()=>showInfo(i,point));
+});
+
+function showInfo(index,point){
+  const m=missions[index];
+  info.innerHTML=`<h3>${m.name}</h3><p>Click Start to begin the trial.</p><p><em>${m.quote}</em></p>`+
+                 `<button id="start-${index}">Start Trial</button>`;
+  document.getElementById(`start-${index}`).onclick=()=>startMission(index,point);
+}
+
+function startMission(index,point){
+  const m=missions[index];
+  if(m.type==='click'){
+    info.innerHTML=`<p>Trial: Click the marker before 5 seconds!</p><button id="missionBtn">Click Me!</button>`;
+    const btn=document.getElementById('missionBtn'); let success=false;
+    const timer=setTimeout(()=>{ if(!success) finishMission(false,index,point,m.quote); },5000);
+    btn.addEventListener('click',()=>{ success=true; clearTimeout(timer); finishMission(true,index,point,m.quote); movePlayerTo(index); });
+    btn.addEventListener('touchstart',()=>{ success=true; clearTimeout(timer); finishMission(true,index,point,m.quote); movePlayerTo(index); });
+  } else if(m.type==='guess'){
+    const answer=Math.floor(Math.random()*5)+1;
+    const guess=prompt('Guess a number 1-5:');
+    const correct=parseInt(guess)===answer;
+    finishMission(correct,index,point,m.quote,answer);
+    if(correct) movePlayerTo(index);
+  } else if(m.type==='memory'){
+    memoryGame(index,point,m.quote);
+  }
+}
+
+function memoryGame(index,point,quote){
+  const symbols=['☀','★','☾','♕','✦','⚔']; const sequence=[];
+  for(let i=0;i<3;i++) sequence.push(symbols[Math.floor(Math.random()*symbols.length)]);
+  const answer=prompt(`Remember this sequence: ${sequence.join(' ')}`);
+  const correct=answer===sequence.join(' ');
+  finishMission(correct,index,point,quote);
+  if(correct) movePlayerTo(index);
+}
+
+function finishMission(success,index,point,quote,answer=null){
+  if(success){
+    info.innerHTML=`<p>🎉 Trial complete! You gained Stoic wisdom:</p><p><em>${quote}</em></p>`;
+    reward.innerHTML=`You earned 10 Wisdom Points!`;
+    point.style.background='#555';
+    if(!completedMissions.includes(index)){
+      completedMissions.push(index);
+      localStorage.setItem('completedStoicMissions',JSON.stringify(completedMissions));
+    }
+  } else{
+    info.innerHTML=`<p>❌ Trial failed! ${answer?('Correct answer: '+answer):''}</p><p><em>${quote}</em></p>`;
+    reward.innerHTML='';
+  }
+}
+
+function movePlayerTo(index){
+  const m=missions[index];
+  player.style.left=m.x; player.style.top=m.y;
+}
+
+const firstIncomplete=missions.findIndex((_,i)=>!completedMissions.includes(i));
+if(firstIncomplete>=0) movePlayerTo(firstIncomplete); else movePlayerTo(0);
+</script>
+</body>
+</html>
